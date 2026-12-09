@@ -3,6 +3,10 @@ main = "dist/server/server.js"
 compatibility_date = "2026-06-01"
 compatibility_flags = ["nodejs_compat"]
 
+routes = [
+  { pattern = "people.zuup.dev", custom_domain = true }
+]
+
 [assets]
 directory = "dist/client"
 binding = "ASSETS"

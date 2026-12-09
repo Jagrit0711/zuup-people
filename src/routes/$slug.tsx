@@ -62,11 +62,14 @@ function PersonPage() {
     [emp.website, <Globe size={18} />, "Website", "website"],
   ];
 
+  const [copiedLink, setCopiedLink] = useState(false);
+
   function share() {
     if (navigator.share) navigator.share({ title: emp!.name, url }).catch(() => {});
     else {
       navigator.clipboard.writeText(url);
-      alert("Link copied!");
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
     }
   }
 
@@ -180,7 +183,7 @@ function PersonPage() {
               <div className="text-sm font-mono break-all text-primary">{url}</div>
               <div className="flex gap-2 pt-2">
                 <button onClick={share} className="flex-1 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 hover:opacity-90">
-                  <Share2 size={14} /> Share
+                  <Share2 size={14} /> {copiedLink ? "Copied!" : "Share"}
                 </button>
                 <button onClick={downloadVCard} className="flex-1 px-3 py-2 rounded-lg glass text-sm font-medium flex items-center justify-center gap-2 hover:text-primary">
                   <Download size={14} /> vCard

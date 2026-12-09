@@ -72,10 +72,17 @@ function AdminGate() {
   const [session, setSession] = useState<{ email?: string } | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   async function verify() {
     setChecking(true);
 
     const params = new URLSearchParams(window.location.search);
+    const authError = params.get("auth_error") || params.get("error");
+    if (authError) {
+      setErrorMsg(authError);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
 
     // OAuth code flow: ?code=zcode_xxx (short, safe for any URL length limit)
     const code = params.get("code");
@@ -85,13 +92,25 @@ function AdminGate() {
         const res = await fetch(`${SUPABASE_URL}/api/oauth/token`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({
+            code,
+            client_id: "zuup_people",
+            redirect_uri: window.location.origin + "/admin",
+          }),
         });
         const data = await res.json();
-        if (data?.token) {
-          await supabase.auth.setSession({ access_token: data.token, refresh_token: data.token });
+        const accessToken = data?.access_token || data?.token;
+        if (accessToken) {
+          await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: data?.refresh_token || accessToken,
+          });
+        } else if (data?.message || data?.error) {
+          setErrorMsg(data.message || data.error);
         }
-      } catch {}
+      } catch (e) {
+        setErrorMsg(e instanceof Error ? e.message : "Failed to verify SSO code");
+      }
     }
 
     // Fallback: ?token= direct (localhost dev only, JWT too large for Cloudflare)
@@ -127,12 +146,12 @@ function AdminGate() {
       </div>
     );
   }
-  if (!session) return <LoginScreen />;
+  if (!session) return <LoginScreen initialError={errorMsg} />;
   if (!isAdmin) return <NotAuthorized email={session.email} />;
   return <Admin />;
 }
 
-function LoginScreen() {
+function LoginScreen({ initialError }: { initialError?: string | null }) {
   const [loading, setLoading] = useState(false);
 
   function submit(e: React.FormEvent) {
@@ -145,12 +164,17 @@ function LoginScreen() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <div className="min-h-[100dvh] flex items-center justify-center p-6">
       <form onSubmit={submit} className="glass rounded-2xl p-6 w-full max-w-sm space-y-4">
         <div className="flex items-center gap-2">
           <Lock size={18} className="text-primary" />
           <h1 className="font-display text-xl font-bold">Admin sign in</h1>
         </div>
+        {initialError && (
+          <div className="rounded-md bg-destructive/15 border border-destructive/30 px-3 py-2 text-xs text-destructive">
+            {initialError}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">Restricted area. Sign in with your Zuup admin account via SSO.</p>
         <button
           disabled={loading}
