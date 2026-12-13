@@ -33,6 +33,7 @@ function PersonPage() {
   const [emp, setEmp] = useState<Employee | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -61,8 +62,6 @@ function PersonPage() {
     [emp.github, <Github size={18} />, "GitHub", "github"],
     [emp.website, <Globe size={18} />, "Website", "website"],
   ];
-
-  const [copiedLink, setCopiedLink] = useState(false);
 
   function share() {
     if (navigator.share) navigator.share({ title: emp!.name, url }).catch(() => {});
