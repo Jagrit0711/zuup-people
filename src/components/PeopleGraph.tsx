@@ -36,8 +36,11 @@ export function PeopleGraph({ employees, onSelect }: Props) {
   // Build graph data
   const { nodes, links } = useMemo(() => {
     const nodes: Node[] = employees.map((e) => ({ id: e.id, emp: e }));
+    const nodeIds = new Set(nodes.map((n) => n.id));
     const links: Link[] = employees
-      .filter((e) => e.parent_id)
+      // A deleted manager can leave a stale parent_id behind. Ignore that
+      // edge instead of giving d3 a null endpoint and crashing the whole page.
+      .filter((e) => e.parent_id && nodeIds.has(e.parent_id))
       .map((e) => ({ source: e.parent_id!, target: e.id }));
     return { nodes, links };
   }, [employees]);
@@ -167,9 +170,11 @@ export function PeopleGraph({ employees, onSelect }: Props) {
           {links.map((l, i) => {
             const s = l.source as Node;
             const t = l.target as Node;
-            if (!s.x || !t.x) return null;
+            if (!s || !t || typeof s.x !== "number" || typeof s.y !== "number" || typeof t.x !== "number" || typeof t.y !== "number") {
+              return null;
+            }
             const mx = (s.x + t.x) / 2;
-            const my = (s.y! + t.y!) / 2 + 20;
+            const my = (s.y + t.y) / 2 + 20;
             return (
               <path
                 key={i}
