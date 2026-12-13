@@ -124,7 +124,11 @@ export function PeopleGraph({ employees, onSelect }: Props) {
   }
   function onBgPointerMove(e: React.PointerEvent) {
     if (!panning.current) return;
-    setTransform((t) => ({ ...t, x: e.clientX - panning.current!.x, y: e.clientY - panning.current!.y }));
+    setTransform((t) => ({
+      ...t,
+      x: e.clientX - panning.current!.x,
+      y: e.clientY - panning.current!.y,
+    }));
   }
   function onBgPointerUp() {
     panning.current = null;
@@ -170,7 +174,14 @@ export function PeopleGraph({ employees, onSelect }: Props) {
           {links.map((l, i) => {
             const s = l.source as Node;
             const t = l.target as Node;
-            if (!s || !t || typeof s.x !== "number" || typeof s.y !== "number" || typeof t.x !== "number" || typeof t.y !== "number") {
+            if (
+              !s ||
+              !t ||
+              typeof s.x !== "number" ||
+              typeof s.y !== "number" ||
+              typeof t.x !== "number" ||
+              typeof t.y !== "number"
+            ) {
               return null;
             }
             const mx = (s.x + t.x) / 2;
@@ -197,7 +208,10 @@ export function PeopleGraph({ employees, onSelect }: Props) {
 
       <div
         className="absolute inset-0"
-        style={{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.k})`, transformOrigin: "0 0" }}
+        style={{
+          transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.k})`,
+          transformOrigin: "0 0",
+        }}
       >
         <AnimatePresence>
           {nodes.map((n) => {
@@ -243,10 +257,35 @@ export function PeopleGraph({ employees, onSelect }: Props) {
                   }}
                 >
                   {n.emp.photo_url ? (
-                    <img src={n.emp.photo_url} alt={n.emp.name} className="w-full h-full object-cover" draggable={false} />
+                    <img
+                      src={n.emp.photo_url}
+                      alt={n.emp.name || "Zuup member"}
+                      className="w-full h-full object-cover"
+                      draggable={false}
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                        event.currentTarget.nextElementSibling?.removeAttribute("hidden");
+                      }}
+                    />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-secondary text-foreground font-display text-xl">
-                      {n.emp.name.split(" ").map((p: string) => p[0]).join("").slice(0, 2)}
+                      {String(n.emp.name || "Zuup member")
+                        .split(/\s+/)
+                        .map((p: string) => p[0])
+                        .join("")
+                        .slice(0, 2)}
+                    </div>
+                  )}
+                  {n.emp.photo_url && (
+                    <div
+                      hidden
+                      className="w-full h-full flex items-center justify-center bg-secondary text-foreground font-display text-xl"
+                    >
+                      {String(n.emp.name || "Zuup member")
+                        .split(/\s+/)
+                        .map((p: string) => p[0])
+                        .join("")
+                        .slice(0, 2)}
                     </div>
                   )}
                   {isFounder && (
@@ -259,7 +298,9 @@ export function PeopleGraph({ employees, onSelect }: Props) {
                 >
                   <div className="text-xs font-semibold text-foreground">{n.emp.name}</div>
                   {n.emp.position && (
-                    <div className="text-[10px] text-muted-foreground text-center">{n.emp.position}</div>
+                    <div className="text-[10px] text-muted-foreground text-center">
+                      {n.emp.position}
+                    </div>
                   )}
                 </div>
               </motion.div>
@@ -273,15 +314,21 @@ export function PeopleGraph({ employees, onSelect }: Props) {
         <button
           className="w-8 h-8 rounded hover:bg-accent text-foreground"
           onClick={() => setTransform((t) => ({ ...t, k: Math.min(2.5, t.k * 1.2) }))}
-        >+</button>
+        >
+          +
+        </button>
         <button
           className="w-8 h-8 rounded hover:bg-accent text-foreground"
           onClick={() => setTransform((t) => ({ ...t, k: Math.max(0.3, t.k / 1.2) }))}
-        >−</button>
+        >
+          −
+        </button>
         <button
           className="w-8 h-8 rounded hover:bg-accent text-foreground text-xs"
           onClick={() => setTransform({ x: 0, y: 0, k: 1 })}
-        >⟲</button>
+        >
+          ⟲
+        </button>
       </div>
     </div>
   );

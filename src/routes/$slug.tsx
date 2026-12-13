@@ -37,30 +37,73 @@ function PersonPage() {
 
   useEffect(() => {
     (async () => {
-      const { data, error } = await supabase.from("employees").select("*").eq("slug", slug).maybeSingle();
+      const { data, error } = await supabase
+        .from("employees")
+        .select("*")
+        .eq("slug", slug)
+        .maybeSingle();
       if (error || !data) setNotFound(true);
       else setEmp(data as Employee);
       setLoading(false);
     })();
   }, [slug]);
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading…</div>;
+  if (loading)
+    return (
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        Loading…
+      </div>
+    );
   if (notFound || !emp)
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3">
         <p className="text-muted-foreground">No one here yet.</p>
-        <Link to="/" className="text-primary text-sm hover:underline">← Back to the network</Link>
+        <Link to="/" className="text-primary text-sm hover:underline">
+          ← Back to the network
+        </Link>
       </div>
     );
 
-  const url = typeof window !== "undefined" ? `${window.location.origin}/${emp.slug}` : `https://people.zuup.dev/${emp.slug}`;
+  const url =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/${emp.slug}`
+      : `https://people.zuup.dev/${emp.slug}`;
+  const safeName = String(emp.name || "Zuup member").trim() || "Zuup member";
+  const initials = safeName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  const skills = Array.isArray(emp.skills) ? emp.skills.filter(Boolean).map(String) : [];
 
   const social: Array<[string | null, React.ReactNode, string, string]> = [
-    [emp.instagram, <Instagram size={18} />, "Instagram", "instagram"],
-    [emp.linkedin, <Linkedin size={18} />, "LinkedIn", "linkedin"],
-    [emp.twitter, <Twitter size={18} />, "Twitter", "twitter"],
-    [emp.github, <Github size={18} />, "GitHub", "github"],
-    [emp.website, <Globe size={18} />, "Website", "website"],
+    [
+      typeof emp.instagram === "string" ? emp.instagram : null,
+      <Instagram size={18} />,
+      "Instagram",
+      "instagram",
+    ],
+    [
+      typeof emp.linkedin === "string" ? emp.linkedin : null,
+      <Linkedin size={18} />,
+      "LinkedIn",
+      "linkedin",
+    ],
+    [
+      typeof emp.twitter === "string" ? emp.twitter : null,
+      <Twitter size={18} />,
+      "Twitter",
+      "twitter",
+    ],
+    [typeof emp.github === "string" ? emp.github : null, <Github size={18} />, "GitHub", "github"],
+    [
+      typeof emp.website === "string" ? emp.website : null,
+      <Globe size={18} />,
+      "Website",
+      "website",
+    ],
   ];
 
   function share() {
@@ -76,7 +119,7 @@ function PersonPage() {
     const vcf = [
       "BEGIN:VCARD",
       "VERSION:3.0",
-      `FN:${emp!.name}`,
+      `FN:${safeName}`,
       emp!.position && `TITLE:${emp!.position}`,
       emp!.department && `ORG:Zuup;${emp!.department}`,
       emp!.email_primary && `EMAIL;TYPE=PREF:${emp!.email_primary}`,
@@ -99,7 +142,10 @@ function PersonPage() {
   return (
     <div className="min-h-screen p-4 sm:p-8 flex flex-col items-center">
       <header className="w-full max-w-2xl flex items-center justify-between mb-6">
-        <Link to="/" className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
+        <Link
+          to="/"
+          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+        >
           <ArrowLeft size={14} /> Network
         </Link>
         <img src={ZUUP_LOGO} alt="Zuup" className="h-7" />
@@ -107,14 +153,38 @@ function PersonPage() {
 
       <div className="w-full max-w-2xl glass rounded-3xl overflow-hidden shadow-2xl">
         <div className="relative h-40 bg-gradient-to-br from-primary/50 via-primary/10 to-transparent">
-          <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "url(" + ZUUP_LOGO + ")", backgroundSize: "300px", backgroundPosition: "right -50px center", backgroundRepeat: "no-repeat" }} />
+          <div
+            className="absolute inset-0 opacity-30"
+            style={{
+              backgroundImage: "url(" + ZUUP_LOGO + ")",
+              backgroundSize: "300px",
+              backgroundPosition: "right -50px center",
+              backgroundRepeat: "no-repeat",
+            }}
+          />
           <div className="absolute -bottom-16 left-8">
             <div className="w-32 h-32 rounded-3xl overflow-hidden ring-4 ring-background shadow-2xl bg-secondary">
               {emp.photo_url ? (
-                <img src={emp.photo_url} alt={emp.name} className="w-full h-full object-cover" />
+                <img
+                  src={emp.photo_url}
+                  alt={`${safeName} profile`}
+                  className="w-full h-full object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                    event.currentTarget.nextElementSibling?.removeAttribute("hidden");
+                  }}
+                />
               ) : (
                 <div className="w-full h-full flex items-center justify-center font-display text-4xl">
-                  {emp.name.split(" ").map((p) => p[0]).join("").slice(0, 2)}
+                  {initials}
+                </div>
+              )}
+              {emp.photo_url && (
+                <div
+                  hidden
+                  className="w-full h-full flex items-center justify-center font-display text-4xl"
+                >
+                  {initials}
                 </div>
               )}
             </div>
@@ -126,7 +196,11 @@ function PersonPage() {
             <div>
               <h1 className="text-3xl sm:text-4xl font-display font-bold flex items-center gap-2 flex-wrap">
                 {emp.name}
-                {emp.pronouns && <span className="text-sm text-muted-foreground font-normal">({emp.pronouns})</span>}
+                {emp.pronouns && (
+                  <span className="text-sm text-muted-foreground font-normal">
+                    ({emp.pronouns})
+                  </span>
+                )}
               </h1>
               {emp.position && <p className="text-primary font-medium">{emp.position}</p>}
               {emp.tagline && <p className="text-muted-foreground italic mt-1">"{emp.tagline}"</p>}
@@ -144,15 +218,32 @@ function PersonPage() {
             {emp.department && <Info icon={<Briefcase size={14} />}>{emp.department}</Info>}
             {emp.chapter && <Info icon={<MapPin size={14} />}>HQ {emp.chapter}</Info>}
             {emp.location && <Info icon={<MapPin size={14} />}>{emp.location}</Info>}
-            {emp.phone && <Info icon={<Phone size={14} />}><a href={`tel:${emp.phone}`}>{emp.phone}</a></Info>}
-            {emp.email_primary && <Info icon={<Mail size={14} />}><a href={`mailto:${emp.email_primary}`}>{emp.email_primary}</a></Info>}
-            {emp.email_secondary && <Info icon={<Mail size={14} />}><a href={`mailto:${emp.email_secondary}`}>{emp.email_secondary}</a></Info>}
+            {emp.phone && (
+              <Info icon={<Phone size={14} />}>
+                <a href={`tel:${emp.phone}`}>{emp.phone}</a>
+              </Info>
+            )}
+            {emp.email_primary && (
+              <Info icon={<Mail size={14} />}>
+                <a href={`mailto:${emp.email_primary}`}>{emp.email_primary}</a>
+              </Info>
+            )}
+            {emp.email_secondary && (
+              <Info icon={<Mail size={14} />}>
+                <a href={`mailto:${emp.email_secondary}`}>{emp.email_secondary}</a>
+              </Info>
+            )}
           </div>
 
-          {emp.skills && emp.skills.length > 0 && (
+          {skills.length > 0 && (
             <div className="mt-5 flex flex-wrap gap-1.5">
-              {emp.skills.map((s) => (
-                <span key={s} className="text-xs px-2.5 py-1 rounded-full bg-secondary border border-border">{s}</span>
+              {skills.map((s) => (
+                <span
+                  key={s}
+                  className="text-xs px-2.5 py-1 rounded-full bg-secondary border border-border"
+                >
+                  {s}
+                </span>
               ))}
             </div>
           )}
@@ -178,13 +269,21 @@ function PersonPage() {
               <QRCodeSVG value={url} size={140} level="M" />
             </div>
             <div className="flex-1 space-y-2">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground">Share this card</div>
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                Share this card
+              </div>
               <div className="text-sm font-mono break-all text-primary">{url}</div>
               <div className="flex gap-2 pt-2">
-                <button onClick={share} className="flex-1 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 hover:opacity-90">
+                <button
+                  onClick={share}
+                  className="flex-1 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 hover:opacity-90"
+                >
                   <Share2 size={14} /> {copiedLink ? "Copied!" : "Share"}
                 </button>
-                <button onClick={downloadVCard} className="flex-1 px-3 py-2 rounded-lg glass text-sm font-medium flex items-center justify-center gap-2 hover:text-primary">
+                <button
+                  onClick={downloadVCard}
+                  className="flex-1 px-3 py-2 rounded-lg glass text-sm font-medium flex items-center justify-center gap-2 hover:text-primary"
+                >
                   <Download size={14} /> vCard
                 </button>
               </div>
@@ -194,7 +293,11 @@ function PersonPage() {
       </div>
 
       <footer className="mt-6 text-xs text-muted-foreground">
-        Part of the <a href="https://zuup.dev" className="text-primary hover:underline">Zuup</a> network
+        Part of the{" "}
+        <a href="https://zuup.dev" className="text-primary hover:underline">
+          Zuup
+        </a>{" "}
+        network
       </footer>
     </div>
   );
