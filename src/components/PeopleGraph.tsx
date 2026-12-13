@@ -82,7 +82,6 @@ export function PeopleGraph({ employees, onSelect }: Props) {
     return () => {
       sim.stop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, links, size.w, size.h]);
 
   // Drag handlers
