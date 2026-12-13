@@ -99,12 +99,14 @@ function AdminGate() {
           }),
         });
         const data = await res.json();
+        if (!res.ok) throw new Error(data?.message || data?.error || `SSO exchange failed (${res.status})`);
         const accessToken = data?.access_token || data?.token;
         if (accessToken) {
-          await supabase.auth.setSession({
+          const { error: sessionError } = await supabase.auth.setSession({
             access_token: accessToken,
-            refresh_token: data?.refresh_token || accessToken,
+            refresh_token: data?.refresh_token || '',
           });
+          if (sessionError) throw new Error(sessionError.message || "Couldn't persist the SSO session");
         } else if (data?.message || data?.error) {
           setErrorMsg(data.message || data.error);
         }
@@ -135,8 +137,6 @@ function AdminGate() {
 
   useEffect(() => {
     verify();
-    const { data: sub } = supabase.auth.onAuthStateChange(() => verify());
-    return () => sub.subscription.unsubscribe();
   }, []);
 
   if (checking) {
