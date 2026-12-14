@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PeopleGraph } from "@/components/PeopleGraph";
 import { PersonCard } from "@/components/PersonCard";
-import { supabase, type Employee } from "@/lib/supabase";
+import { supabase, SUPABASE_URL, type Employee } from "@/lib/supabase";
 import { ZUUP_LOGO } from "@/lib/brand";
 import { Link } from "@tanstack/react-router";
-import { Settings, Users, Loader2, Search, LayoutGrid, Network } from "lucide-react";
+import { Settings, Users, Loader2, Search, LayoutGrid, Network, UserPlus, X, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -26,6 +26,11 @@ function Index() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [viewMode, setViewMode] = useState<"graph" | "grid">("graph");
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [joinLoading, setJoinLoading] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinDone, setJoinDone] = useState(false);
+  const [joinForm, setJoinForm] = useState({ name: "", slug: "", position: "", location: "", photo_url: "" });
 
   const filteredEmployees = employees.filter((e) => {
     const q = query.trim().toLowerCase();
@@ -54,6 +59,108 @@ function Index() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("code");
+    if (!code) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    (async () => {
+      setJoinLoading(true);
+      try {
+        const response = await fetch(`${SUPABASE_URL}/api/oauth/token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code,
+            client_id: "zuup_people",
+            redirect_uri: window.location.origin + "/",
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data?.access_token) throw new Error(data?.error || data?.message || "Sign-in could not be completed");
+        const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token || "",
+        });
+        if (sessionError || !sessionData.user) throw new Error(sessionError?.message || "Could not save your sign-in");
+        const metadata = sessionData.user.user_metadata || {};
+        const displayName = metadata.full_name || metadata.name || sessionData.user.email?.split("@")[0] || "";
+        setJoinForm({
+          name: displayName,
+          slug: String(metadata.user_name || metadata.preferred_username || displayName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+          position: "",
+          location: "",
+          photo_url: metadata.avatar_url || metadata.picture || "",
+        });
+        setJoinOpen(true);
+      } catch (e) {
+        setJoinError(e instanceof Error ? e.message : "Sign-in could not be completed");
+        setJoinOpen(true);
+      } finally {
+        setJoinLoading(false);
+      }
+    })();
+  }, []);
+
+  async function openJoinFlow() {
+    setJoinError(null);
+    setJoinDone(false);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      const login = new URL(`${SUPABASE_URL}/login`);
+      login.searchParams.set("client_id", "zuup_people");
+      login.searchParams.set("redirect_uri", `${window.location.origin}/`);
+      login.searchParams.set("scope", "openid profile email");
+      login.searchParams.set("state", "people_join");
+      window.location.href = login.toString();
+      return;
+    }
+    const metadata = data.user.user_metadata || {};
+    const displayName = metadata.full_name || metadata.name || data.user.email?.split("@")[0] || "";
+    setJoinForm((current) => ({
+      ...current,
+      name: current.name || displayName,
+      slug: current.slug || String(metadata.user_name || metadata.preferred_username || displayName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+      photo_url: current.photo_url || metadata.avatar_url || metadata.picture || "",
+    }));
+    setJoinOpen(true);
+  }
+
+  async function submitJoin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setJoinLoading(true);
+    setJoinError(null);
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) {
+      setJoinLoading(false);
+      setJoinError("Please sign in with Zuup Auth first.");
+      return;
+    }
+    const slug = joinForm.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+    if (!joinForm.name.trim() || slug.length < 2) {
+      setJoinLoading(false);
+      setJoinError("Add your name and a short profile handle.");
+      return;
+    }
+    const { data: created, error: insertError } = await supabase.from("employees").insert({
+      user_id: userData.user.id,
+      listing_consent: true,
+      listed_at: new Date().toISOString(),
+      name: joinForm.name.trim(),
+      slug,
+      position: joinForm.position.trim() || null,
+      location: joinForm.location.trim() || null,
+      photo_url: joinForm.photo_url.trim() || null,
+      is_founder: false,
+    }).select("*").single();
+    if (insertError) {
+      setJoinError(insertError.code === "23505" ? "That handle is already in use. Try another one." : insertError.message);
+    } else if (created) {
+      setEmployees((current) => [created as Employee, ...current]);
+      setJoinDone(true);
+    }
+    setJoinLoading(false);
+  }
 
   return (
     <div className="min-h-[100dvh] h-[100dvh] w-full flex flex-col">
@@ -88,6 +195,9 @@ function Index() {
           <div className="glass rounded-full px-3 py-1.5 text-xs flex items-center gap-1.5">
             <Users size={12} className="text-primary" /> {filteredEmployees.length} members
           </div>
+          <button type="button" onClick={openJoinFlow} className="glass rounded-full px-3 py-1.5 text-xs flex items-center gap-1.5 hover:text-primary">
+            <UserPlus size={12} /> Join the map
+          </button>
           <Link
             to="/admin"
             className="glass rounded-full px-3 py-1.5 text-xs flex items-center gap-1.5 hover:text-primary"
@@ -163,6 +273,41 @@ function Index() {
       </main>
 
       <PersonCard employee={selected} open={!!selected} onClose={() => setSelected(null)} />
+
+      {joinOpen && (
+        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-md p-4 sm:p-6 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="join-title">
+          <div className="glass w-full max-w-lg rounded-2xl p-5 sm:p-7 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 mb-5">
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.22em] text-primary mb-2">Your choice, always</div>
+                <h2 id="join-title" className="text-2xl font-display font-bold">Join the people map</h2>
+                <p className="text-sm text-muted-foreground mt-1">Your name, role, location, and photo will be public. Nothing is listed without this confirmation.</p>
+              </div>
+              <button type="button" onClick={() => setJoinOpen(false)} aria-label="Close join form" className="glass rounded-full p-2 hover:text-primary"><X size={16} /></button>
+            </div>
+            {joinDone ? (
+              <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-5 text-center">
+                <CheckCircle2 className="mx-auto text-emerald-300 mb-3" />
+                <h3 className="font-semibold">You’re on the map</h3>
+                <p className="text-sm text-muted-foreground mt-1">Your public profile is now part of the Zuup network.</p>
+                <button type="button" onClick={() => setJoinOpen(false)} className="mt-4 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium">Done</button>
+              </div>
+            ) : (
+              <form onSubmit={submitJoin} className="space-y-4">
+                {joinError && <div className="rounded-lg bg-destructive/15 border border-destructive/30 px-3 py-2 text-xs text-destructive">{joinError}</div>}
+                <label className="block text-xs text-muted-foreground">Display name<input required value={joinForm.name} onChange={(e) => setJoinForm({ ...joinForm, name: e.target.value })} className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
+                <label className="block text-xs text-muted-foreground">Profile handle<input required value={joinForm.slug} onChange={(e) => setJoinForm({ ...joinForm, slug: e.target.value })} className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <label className="block text-xs text-muted-foreground">Role or focus<input value={joinForm.position} onChange={(e) => setJoinForm({ ...joinForm, position: e.target.value })} placeholder="Designer, builder…" className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
+                  <label className="block text-xs text-muted-foreground">City or chapter<input value={joinForm.location} onChange={(e) => setJoinForm({ ...joinForm, location: e.target.value })} placeholder="Delhi, remote…" className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
+                </div>
+                <label className="block text-xs text-muted-foreground">Photo URL <span className="opacity-60">(your GitHub/Zuup photo is prefilled)</span><input type="url" value={joinForm.photo_url} onChange={(e) => setJoinForm({ ...joinForm, photo_url: e.target.value })} placeholder="https://…" className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
+                <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setJoinOpen(false)} className="glass rounded-lg px-4 py-2 text-sm">Cancel</button><button disabled={joinLoading} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">{joinLoading ? "Saving…" : "List me on Zuup"}</button></div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="absolute bottom-4 left-4 text-[10px] text-muted-foreground/70 pointer-events-none">
         Drag people · scroll to zoom · click to open

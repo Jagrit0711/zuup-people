@@ -7,6 +7,9 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 export type Employee = {
   id: string;
+  user_id: string | null;
+  listing_consent: boolean;
+  listed_at: string | null;
   slug: string;
   name: string;
   photo_url: string | null;
