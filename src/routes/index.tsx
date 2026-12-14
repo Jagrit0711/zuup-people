@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PeopleGraph } from "@/components/PeopleGraph";
 import { PersonCard } from "@/components/PersonCard";
-import { supabase, SUPABASE_URL, type Employee } from "@/lib/supabase";
+import { supabase, SUPABASE_URL, PUBLIC_EMPLOYEE_COLUMNS, type Employee } from "@/lib/supabase";
 import { ZUUP_LOGO } from "@/lib/brand";
 import { Link } from "@tanstack/react-router";
 import { Settings, Users, Loader2, Search, LayoutGrid, Network, UserPlus, X, CheckCircle2 } from "lucide-react";
@@ -48,7 +48,7 @@ function Index() {
     (async () => {
       const { data, error } = await supabase
         .from("employees")
-        .select("*")
+        .select(PUBLIC_EMPLOYEE_COLUMNS)
         .eq("listing_consent", true)
         .order("is_founder", { ascending: false });
       if (!active) return;
@@ -171,7 +171,7 @@ function Index() {
       location: joinForm.location.trim() || null,
       photo_url: joinForm.photo_url.trim() || null,
       is_founder: false,
-    }).select("*").single();
+    }).select(PUBLIC_EMPLOYEE_COLUMNS).single();
     if (insertError) {
       setJoinError(insertError.code === "23505" ? "That handle is already in use. Try another one." : insertError.message);
     } else if (created) {

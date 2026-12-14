@@ -5,6 +5,13 @@ export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "unco
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// Keep account ownership and internal moderation fields out of public directory reads.
+export const PUBLIC_EMPLOYEE_COLUMNS = [
+  "id", "slug", "name", "photo_url", "position", "department", "location", "chapter",
+  "parent_id", "is_founder", "bio", "instagram", "linkedin", "twitter", "website", "github",
+  "phone", "email_primary", "email_secondary", "joined_at", "skills", "pronouns", "tagline", "created_at",
+].join(",");
+
 export type Employee = {
   id: string;
   user_id: string | null;

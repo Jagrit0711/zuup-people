@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase, type Employee } from "@/lib/supabase";
+import { supabase, PUBLIC_EMPLOYEE_COLUMNS, type Employee } from "@/lib/supabase";
 import { QRCodeSVG } from "qrcode.react";
 import { ZUUP_LOGO } from "@/lib/brand";
 import {
@@ -39,8 +39,9 @@ function PersonPage() {
     (async () => {
       const { data, error } = await supabase
         .from("employees")
-        .select("*")
+        .select(PUBLIC_EMPLOYEE_COLUMNS)
         .eq("slug", slug)
+        .eq("listing_consent", true)
         .maybeSingle();
       if (error || !data) setNotFound(true);
       else setEmp(data as Employee);
