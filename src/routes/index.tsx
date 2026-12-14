@@ -49,6 +49,7 @@ function Index() {
       const { data, error } = await supabase
         .from("employees")
         .select("*")
+        .eq("listing_consent", true)
         .order("is_founder", { ascending: false });
       if (!active) return;
       if (error) setError(error.message);
@@ -134,6 +135,24 @@ function Index() {
     if (!userData.user) {
       setJoinLoading(false);
       setJoinError("Please sign in with Zuup Auth first.");
+      return;
+    }
+    const metadataRole = String(userData.user.app_metadata?.role || userData.user.user_metadata?.role || "").toLowerCase();
+    const [roleResult, profileResult] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", userData.user.id).limit(10),
+      supabase.from("profiles").select("user_id").eq("user_id", userData.user.id).maybeSingle(),
+    ]);
+    const roles = (roleResult.data || []).map((row) => String(row.role || "").toLowerCase());
+    const allowedRoles = new Set(["member", "employee", "staff", "founder", "owner", "admin", "developer", "support", "assistant"]);
+    const verifiedRole = [metadataRole, ...roles].find((role) => allowedRoles.has(role));
+    if (roleResult.error && profileResult.error) {
+      setJoinLoading(false);
+      setJoinError("We could not verify your Zuup account right now. Please try again in a moment.");
+      return;
+    }
+    if (!verifiedRole && !profileResult.data) {
+      setJoinLoading(false);
+      setJoinError("Only verified Zuup members and employees can list themselves. Finish your Zuup account setup first.");
       return;
     }
     const slug = joinForm.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
@@ -281,7 +300,7 @@ function Index() {
               <div>
                 <div className="text-[10px] uppercase tracking-[0.22em] text-primary mb-2">Your choice, always</div>
                 <h2 id="join-title" className="text-2xl font-display font-bold">Join the people map</h2>
-                <p className="text-sm text-muted-foreground mt-1">Your name, role, location, and photo will be public. Nothing is listed without this confirmation.</p>
+                <p className="text-sm text-muted-foreground mt-1">Your signed-in Zuup account is checked before you can join. Your name, role, location, and photo will be public only after you confirm.</p>
               </div>
               <button type="button" onClick={() => setJoinOpen(false)} aria-label="Close join form" className="glass rounded-full p-2 hover:text-primary"><X size={16} /></button>
             </div>
@@ -301,7 +320,7 @@ function Index() {
                   <label className="block text-xs text-muted-foreground">Role or focus<input value={joinForm.position} onChange={(e) => setJoinForm({ ...joinForm, position: e.target.value })} placeholder="Designer, builder…" className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
                   <label className="block text-xs text-muted-foreground">City or chapter<input value={joinForm.location} onChange={(e) => setJoinForm({ ...joinForm, location: e.target.value })} placeholder="Delhi, remote…" className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
                 </div>
-                <label className="block text-xs text-muted-foreground">Photo URL <span className="opacity-60">(your GitHub/Zuup photo is prefilled)</span><input type="url" value={joinForm.photo_url} onChange={(e) => setJoinForm({ ...joinForm, photo_url: e.target.value })} placeholder="https://…" className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
+                <label className="block text-xs text-muted-foreground">Photo URL <span className="opacity-60">(your Auth/GitHub photo is prefilled)</span><input type="url" value={joinForm.photo_url} onChange={(e) => setJoinForm({ ...joinForm, photo_url: e.target.value })} placeholder="https://…" className="mt-1 w-full glass rounded-lg px-3 py-2.5 bg-transparent outline-none" /></label>
                 <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setJoinOpen(false)} className="glass rounded-lg px-4 py-2 text-sm">Cancel</button><button disabled={joinLoading} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">{joinLoading ? "Saving…" : "List me on Zuup"}</button></div>
               </form>
             )}
